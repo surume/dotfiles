@@ -2,3 +2,4 @@
 .config/gh/hosts.yml
 .config/git/user_setting
 .config/karabiner/automatic_backups/
+!.config/agents/AGENTS.md

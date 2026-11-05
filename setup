@@ -190,6 +190,10 @@ link_dotfiles() {
   for rule in "$DOTFILES_DIR"/.config/claude/rules/*.md; do
     [ -f "$rule" ] && ln -sf "$rule" ~/.claude/rules/
   done
+
+  # Codex
+  mkdir -p ~/.codex
+  ln -sf "$DOTFILES_DIR/.config/agents/AGENTS.md" ~/.codex/AGENTS.md
 }
 
 setup_git() {

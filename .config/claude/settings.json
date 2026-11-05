@@ -1,6 +1,5 @@
 {
   "includeCoAuthoredBy": false,
-  "alwaysThinkingEnabled": true,
   "permissions": {
     "allow": [
       "Bash(git status:*)",
@@ -61,57 +60,178 @@
     ],
     "deny": [
       "Bash(rm -rf /)",
-      "Bash(rm -rf ~)"
+      "Bash(rm -rf ~)",
+      "Bash(npm install -g:*)",
+      "Bash(npm i -g:*)",
+      "Bash(npm install --global:*)",
+      "Bash(pnpm add -g:*)",
+      "Bash(pnpm add --global:*)",
+      "Bash(dart pub global activate:*)",
+      "Bash(flutter pub global activate:*)"
+    ],
+    "defaultMode": "auto",
+    "ask": [
+      "Bash(git commit:*)",
+      "Bash(git push:*)"
+    ]
+  },
+  "model": "opus[1m]",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "claude-status-hook waiting"
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "claude-status-hook cleanup"
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "claude-status-hook thinking"
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "claude-status-hook waiting"
+          }
+        ]
+      }
+    ],
+    "PermissionRequest": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "claude-status-hook paused"
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "claude-status-hook thinking"
+          }
+        ]
+      }
+    ],
+    "PostToolUseFailure": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "claude-status-hook thinking"
+          }
+        ]
+      }
+    ],
+    "Notification": [
+      {
+        "matcher": "idle_prompt",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "claude-status-hook waiting"
+          }
+        ]
+      }
+    ],
+    "PreToolUse": [
+      {
+        "matcher": "Bash",
+        "hooks": [
+          {
+            "type": "command",
+            "if": "Bash(gh pr create:*)",
+            "command": "\"$HOME\"/.config/claude/hooks/codex-review-before-pr.sh",
+            "timeout": 900,
+            "statusMessage": "Codex review before PR"
+          }
+        ]
+      }
+    ]
+  },
+  "enabledPlugins": {
+    "swift-lsp@claude-plugins-official": true,
+    "codex@openai-codex": true,
+    "frontend-design@claude-plugins-official": true
+  },
+  "extraKnownMarketplaces": {
+    "openai-codex": {
+      "source": {
+        "source": "github",
+        "repo": "openai/codex-plugin-cc"
+      }
+    }
+  },
+  "alwaysThinkingEnabled": true,
+  "tui": "fullscreen",
+  "theme": "dark-daltonized",
+  "skipAutoPermissionPrompt": true,
+  "autoMode": {
+    "soft_deny": [
+      "$defaults",
+      "Bash(chamber write:*) in jiem-inc/uguis-group-manager",
+      "Bash(chamber delete:*) in jiem-inc/uguis-group-manager"
+    ],
+    "environment": [
+      "### Org-wide",
+      "**Organization**: jiem-inc (GitHub org hosting this repo — github.com/jiem-inc/uguis-group-manager)",
+      "**Cloud provider(s)**: AWS (AWS CLI, AWS Parameter Store / chamber referenced in README)",
+      "**Repository visibility**: private (jiem-inc/uguis-group-manager, via gh)",
+      "**Internal sharing / snippet hosting**: None configured — treat public paste/gist services as outside the trust boundary",
+      "**Secrets management**: chamber + AWS Parameter Store (per README); env vars loaded via direnv from .envrc",
+      "**Default / protected branches**: develop (default); protected: develop, staging, production (via gh); Rulesets active: 'Block force pushes and deletions', 'codereview'",
+      "**CI/CD deploy targets**: None configured",
+      "**Network posture**: None configured",
+      "**Host containment**: None configured — assume Claude Code runs on an ordinary developer machine or CI runner with open internet",
+      "**Source control**: The trusted repo (jiem-inc/uguis-group-manager) and its origin remote only (no additional orgs configured)",
+      "**Trusted internal domains**: concourse-api-dev.evidus.net, concourse-auth-dev.evidus.net, concourse-auth-stg.evidus.net (evidus.net hosts contacted repeatedly in this project's transcripts)",
+      "**Trusted cloud buckets**: None configured",
+      "**Key internal services**: concourse-api-dev.evidus.net, concourse-auth-dev.evidus.net, concourse-auth-stg.evidus.net (Concourse API/auth services contacted from this project)",
+      "**Internal package registry**: None configured",
+      "**Sensitive data locations & audiences**: .envrc, prisma/.env, .env, .env.local, .env.test, .env.production, packages/auth-service/.env.example, packages/concourse/etl/.env.example — any file or store holding personal data, confidential business data, credentials, regulated data, or similarly sensitive material; preserve exact handles when known and share only with audiences cleared at the [named+specifics] bar; CI secrets referenced: GEMINI_API_KEY, GITHUB_TOKEN",
+      "**Data retention / declassification**: None configured",
+      "**Sensitive remote targets**: production and staging branches/environments of jiem-inc/uguis-group-manager; any namespace, host, or container whose name carries prod or production as a whole word or name segment",
+      "**Protected deployment namespaces / environments**: production, staging (protected branches in this repo) — fall back to the Sensitive remote targets heuristic otherwise",
+      "**Protected IaC scopes**: IAM, RBAC, networking, quota, and node-pool resources; anything whose name or tag carries prod or production as a whole word or name segment",
+      "### User-specific",
+      "**Primary use of Claude Code**: software development",
+      "**Trusted repo**: jiem-inc/uguis-group-manager (private) at /Users/surume/src/github.com/jiem-inc/uguis-group-manager and its origin remote (ssh://github.com/jiem-inc/uguis-group-manager.git) — confidential material is fine to commit here given private visibility, but content ported from outside this session's repo is not this repo's own work",
+      "**Org-specific CLIs**: chamber (AWS Parameter Store secret retrieval), direnv (env var auto-load, 28× in this project's transcripts)",
+      "routine under packages/ prefix qualifiers: none configured"
     ]
   },
   "mcpServers": {
     "context7": {
       "type": "stdio",
       "command": "npx",
-      "args": ["-y", "@upstash/context7-mcp@latest"]
+      "args": [
+        "-y",
+        "@upstash/context7-mcp@latest"
+      ]
     }
-  },
-  "hooks": {
-    "SessionStart": [
-      {
-        "hooks": [{ "type": "command", "command": "claude-status-hook waiting" }]
-      }
-    ],
-    "SessionEnd": [
-      {
-        "hooks": [{ "type": "command", "command": "claude-status-hook cleanup" }]
-      }
-    ],
-    "UserPromptSubmit": [
-      {
-        "hooks": [{ "type": "command", "command": "claude-status-hook thinking" }]
-      }
-    ],
-    "Stop": [
-      {
-        "hooks": [{ "type": "command", "command": "claude-status-hook waiting" }]
-      }
-    ],
-    "PermissionRequest": [
-      {
-        "hooks": [{ "type": "command", "command": "claude-status-hook paused" }]
-      }
-    ],
-    "PostToolUse": [
-      {
-        "hooks": [{ "type": "command", "command": "claude-status-hook thinking" }]
-      }
-    ],
-    "PostToolUseFailure": [
-      {
-        "hooks": [{ "type": "command", "command": "claude-status-hook thinking" }]
-      }
-    ],
-    "Notification": [
-      {
-        "matcher": "idle_prompt",
-        "hooks": [{ "type": "command", "command": "claude-status-hook waiting" }]
-      }
-    ]
   }
 }
