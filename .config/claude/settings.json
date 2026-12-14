@@ -69,11 +69,11 @@
       "Bash(dart pub global activate:*)",
       "Bash(flutter pub global activate:*)"
     ],
-    "defaultMode": "auto",
     "ask": [
       "Bash(git commit:*)",
       "Bash(git push:*)"
-    ]
+    ],
+    "defaultMode": "auto"
   },
   "model": "opus[1m]",
   "hooks": {
@@ -164,8 +164,8 @@
         "hooks": [
           {
             "type": "command",
-            "if": "Bash(gh pr create:*)",
             "command": "\"$HOME\"/.config/claude/hooks/codex-review-before-pr.sh",
+            "if": "Bash(gh pr create:*)",
             "timeout": 900,
             "statusMessage": "Codex review before PR"
           }
@@ -187,7 +187,7 @@
     }
   },
   "alwaysThinkingEnabled": true,
-  "tui": "fullscreen",
+  "tui": "default",
   "theme": "dark-daltonized",
   "skipAutoPermissionPrompt": true,
   "autoMode": {
