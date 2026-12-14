@@ -1,0 +1,38 @@
+#!/bin/bash
+set -euo pipefail
+#
+# claude-session-label - Generate a short task label from a Claude Code prompt and refresh the tmux window name
+#
+# Usage:
+#   echo '{"session_id":"...","prompt":"..."}' | claude-session-label
+#   (claude-status-hook が UserPromptSubmit でバックグラウンド起動する)
+
+STATUS_DIR="/tmp/claude-code-sessions"
+LABEL_DIR="/tmp/claude-code-session-labels"
+MAX_LABEL_LENGTH=12
+SYSTEM_PROMPT="あなたは tmux のタブ名を付ける係です。ユーザーが Claude Code に出した指示から、作業内容を表す日本語の短いラベル（全角10文字以内）を1つだけ出力してください。前回のラベルがあり、新しい指示がその続き（承認・相槌・修正依頼など）なら前回のラベルをそのまま出力してください。ラベル以外は何も出力しないでください。"
+
+INPUT=$(cat)
+eval "$(/usr/bin/jq -r '@sh "SESSION_ID=\(.session_id // "") PROMPT=\((.prompt // "") | .[0:1000])"' <<< "$INPUT")"
+
+[ -z "$SESSION_ID" ] && exit 0
+[ -z "$PROMPT" ] && exit 0
+case "$PROMPT" in
+    /*) exit 0 ;;
+esac
+
+mkdir -p "$LABEL_DIR"
+LABEL_FILE="$LABEL_DIR/$SESSION_ID"
+PREV_LABEL=$(cat "$LABEL_FILE" 2>/dev/null || true)
+
+LABEL=$(printf '前回のラベル: %s\n新しい指示:\n%s\n' "${PREV_LABEL:-なし}" "$PROMPT" \
+    | CLAUDE_STATUS_HOOK_SKIP=1 claude -p --model haiku --no-session-persistence --tools "" --system-prompt "$SYSTEM_PROMPT" 2>/dev/null \
+    | head -n 1 | tr -d '\r') || exit 0
+LABEL="${LABEL:0:$MAX_LABEL_LENGTH}"
+
+[ -z "$LABEL" ] && exit 0
+# 生成中にセッションが終了していたら書かない
+[ -f "$STATUS_DIR/$SESSION_ID" ] || exit 0
+
+printf '%s' "$LABEL" > "$LABEL_FILE"
+/usr/bin/jq -n --arg session_id "$SESSION_ID" '{session_id: $session_id}' | claude-status-hook refresh

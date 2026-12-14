@@ -5,8 +5,13 @@ set -euo pipefail
 #
 # Usage:
 #   echo '{"session_id":"...","cwd":"...","prompt":"..."}' | claude-status-hook <thinking|waiting|paused|cleanup>
+#   echo '{"session_id":"..."}' | claude-status-hook refresh   # window 名だけを記録済みの状態で付け直す
+
+# claude-session-label が内部で起動する claude -p の hook は無視する
+[ -n "${CLAUDE_STATUS_HOOK_SKIP:-}" ] && exit 0
 
 STATUS_DIR="/tmp/claude-code-sessions"
+LABEL_DIR="/tmp/claude-code-session-labels"
 STATUS="${1:-}"
 
 INPUT=$(cat)
@@ -17,10 +22,13 @@ eval "$(/usr/bin/jq -r '@sh "SESSION_ID=\(.session_id // "") CWD=\(.cwd // "") P
 mkdir -p "$STATUS_DIR"
 
 STATUS_FILE="$STATUS_DIR/$SESSION_ID"
+LABEL_FILE="$LABEL_DIR/$SESSION_ID"
 PREV_STATUS=""
 PREV_PROMPT=""
+PREV_CWD=""
+PREV_BRANCH=""
 if [ -f "$STATUS_FILE" ]; then
-    eval "$(/usr/bin/jq -r '@sh "PREV_STATUS=\(.status // "") PREV_PROMPT=\(.last_prompt // "")"' "$STATUS_FILE" 2>/dev/null || true)"
+    eval "$(/usr/bin/jq -r '@sh "PREV_STATUS=\(.status // "") PREV_PROMPT=\(.last_prompt // "") PREV_CWD=\(.cwd // "") PREV_BRANCH=\(.branch // "")"' "$STATUS_FILE" 2>/dev/null || true)"
 fi
 
 status_icon() {
@@ -31,9 +39,12 @@ status_icon() {
     esac
 }
 
+# ラベル（claude-session-label が生成）→ ブランチ名 → ディレクトリ名の順で使う
 rename_tmux_window() {
     [ -z "${TMUX_PANE:-}" ] && return 0
-    local label="${BRANCH#*/}"
+    local label
+    label=$(cat "$LABEL_FILE" 2>/dev/null || true)
+    [ -z "$label" ] && label="${BRANCH#*/}"
     [ -z "$label" ] && label="$DIR_NAME"
     tmux set-window-option -t "$TMUX_PANE" automatic-rename off >/dev/null 2>&1 || true
     tmux rename-window -t "$TMUX_PANE" "$(status_icon "$STATUS") ${label:0:30}" >/dev/null 2>&1 || true
@@ -45,8 +56,14 @@ restore_tmux_window() {
 }
 
 if [ "$STATUS" = "cleanup" ]; then
-    rm -f "$STATUS_FILE"
+    rm -f "$STATUS_FILE" "$LABEL_FILE"
     restore_tmux_window
+elif [ "$STATUS" = "refresh" ]; then
+    [ -f "$STATUS_FILE" ] || exit 0
+    STATUS="$PREV_STATUS"
+    BRANCH="$PREV_BRANCH"
+    DIR_NAME="${PREV_CWD##*/}"
+    rename_tmux_window
 else
     BRANCH=$(git -C "$CWD" branch --show-current 2>/dev/null || true)
     DIR_NAME="${CWD##*/}"
@@ -55,6 +72,11 @@ else
         '{status: $status, cwd: $cwd, iterm_session_id: $iterm_session, branch: $branch, tmux_pane: $tmux_pane, last_prompt: $last_prompt}' > "$STATUS_FILE"
 
     rename_tmux_window
+
+    if [ "$STATUS" = "thinking" ] && [ -n "$PROMPT" ]; then
+        printf '%s' "$INPUT" | claude-session-label >/dev/null 2>&1 &
+        disown
+    fi
 
     SHOULD_NOTIFY=false
     if [ "$STATUS" = "waiting" ] && { [ "$PREV_STATUS" = "thinking" ] || [ "$PREV_STATUS" = "paused" ]; }; then

@@ -50,6 +50,7 @@ cd <your-path>
 └── tmux/         # tmux config + catppuccin
 bin/
 ├── claude-status-hook  # Claude Code status for SwiftBar / tmux window name
+├── claude-session-label  # Generate a short task label for the tmux window name (Haiku)
 └── claude-sessions     # tmux popup to jump between Claude Code sessions
 google_ime/       # Google IME keymap
 swiftbar/
