@@ -1,31 +1,60 @@
 #!/bin/bash
 set -euo pipefail
 #
-# claude-status-hook - Write per-session Claude Code status
+# claude-status-hook - Write per-session Claude Code status and show it in the tmux window name
 #
 # Usage:
-#   echo '{"session_id":"...","cwd":"..."}' | claude-status-hook <thinking|waiting|paused|cleanup>
+#   echo '{"session_id":"...","cwd":"...","prompt":"..."}' | claude-status-hook <thinking|waiting|paused|cleanup>
 
 STATUS_DIR="/tmp/claude-code-sessions"
 STATUS="${1:-}"
 
 INPUT=$(cat)
-eval "$(/usr/bin/jq -r '@sh "SESSION_ID=\(.session_id // "") CWD=\(.cwd // "")"' <<< "$INPUT")"
+eval "$(/usr/bin/jq -r '@sh "SESSION_ID=\(.session_id // "") CWD=\(.cwd // "") PROMPT=\((.prompt // "") | (split("\n")[0] // "") | .[0:80])"' <<< "$INPUT")"
 
 [ -z "$SESSION_ID" ] && exit 0
 
 mkdir -p "$STATUS_DIR"
 
+STATUS_FILE="$STATUS_DIR/$SESSION_ID"
 PREV_STATUS=""
-[ -f "$STATUS_DIR/$SESSION_ID" ] && PREV_STATUS=$(/usr/bin/jq -r '.status // ""' "$STATUS_DIR/$SESSION_ID" 2>/dev/null)
+PREV_PROMPT=""
+if [ -f "$STATUS_FILE" ]; then
+    eval "$(/usr/bin/jq -r '@sh "PREV_STATUS=\(.status // "") PREV_PROMPT=\(.last_prompt // "")"' "$STATUS_FILE" 2>/dev/null || true)"
+fi
+
+status_icon() {
+    case "$1" in
+        thinking) echo "🤔" ;;
+        paused) echo "🔔" ;;
+        *) echo "✅" ;;
+    esac
+}
+
+rename_tmux_window() {
+    [ -z "${TMUX_PANE:-}" ] && return 0
+    local label="${BRANCH#*/}"
+    [ -z "$label" ] && label="$DIR_NAME"
+    tmux set-window-option -t "$TMUX_PANE" automatic-rename off >/dev/null 2>&1 || true
+    tmux rename-window -t "$TMUX_PANE" "$(status_icon "$STATUS") ${label:0:30}" >/dev/null 2>&1 || true
+}
+
+restore_tmux_window() {
+    [ -z "${TMUX_PANE:-}" ] && return 0
+    tmux set-window-option -t "$TMUX_PANE" automatic-rename on >/dev/null 2>&1 || true
+}
 
 if [ "$STATUS" = "cleanup" ]; then
-    rm -f "$STATUS_DIR/$SESSION_ID"
+    rm -f "$STATUS_FILE"
+    restore_tmux_window
 else
     BRANCH=$(git -C "$CWD" branch --show-current 2>/dev/null || true)
     DIR_NAME="${CWD##*/}"
     /usr/bin/jq -n --arg status "$STATUS" --arg cwd "$CWD" --arg iterm_session "${ITERM_SESSION_ID:-}" --arg branch "$BRANCH" \
-        '{status: $status, cwd: $cwd, iterm_session_id: $iterm_session, branch: $branch}' > "$STATUS_DIR/$SESSION_ID"
+        --arg tmux_pane "${TMUX_PANE:-}" --arg last_prompt "${PROMPT:-$PREV_PROMPT}" \
+        '{status: $status, cwd: $cwd, iterm_session_id: $iterm_session, branch: $branch, tmux_pane: $tmux_pane, last_prompt: $last_prompt}' > "$STATUS_FILE"
+
+    rename_tmux_window
 
     SHOULD_NOTIFY=false
     if [ "$STATUS" = "waiting" ] && { [ "$PREV_STATUS" = "thinking" ] || [ "$PREV_STATUS" = "paused" ]; }; then

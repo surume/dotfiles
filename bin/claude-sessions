@@ -1,0 +1,50 @@
+#!/bin/bash
+set -euo pipefail
+#
+# claude-sessions - Pick a Claude Code session running in tmux and jump to its pane
+#
+# Usage:
+#   claude-sessions   (meant to run inside tmux display-popup)
+
+STATUS_DIR="/tmp/claude-code-sessions"
+
+list_sessions() {
+    local f
+    for f in "$STATUS_DIR"/*; do
+        [ -f "$f" ] || continue
+        /usr/bin/jq -r '[.status // "", .tmux_pane // "", .branch // "", (.cwd // "" | split("/") | last // ""), .last_prompt // ""] | @tsv' "$f" 2>/dev/null || true
+    done
+}
+
+# 出力: pane_id<TAB>表示行。確認待ち → 完了 → 実行中の順に並べる
+format_sessions() {
+    ALIVE_PANES="$(tmux list-panes -a -F '#{pane_id}')" awk -F'\t' '
+        BEGIN {
+            n = split(ENVIRON["ALIVE_PANES"], panes, "\n")
+            for (i = 1; i <= n; i++) alive[panes[i]] = 1
+            order["paused"] = 0; order["waiting"] = 1; order["thinking"] = 2
+            icon["paused"] = "🔔"; icon["waiting"] = "✅"; icon["thinking"] = "🤔"
+        }
+        $2 in alive {
+            label = ($3 != "") ? $3 : $4
+            sub(/^[^\/]*\//, "", label)
+            printf "%d\t%s\t%s %-30.30s  %s\n", order[$1], $2, icon[$1], label, $5
+        }
+    ' | sort -n -k1,1 | cut -f2-
+}
+
+SESSIONS=$(list_sessions | format_sessions)
+
+if [ -z "$SESSIONS" ]; then
+    tmux display-message "tmux 上の Claude Code セッションはありません"
+    exit 0
+fi
+
+SELECTED=$(fzf --delimiter='\t' --with-nth=2 --no-sort --reverse --prompt='claude> ' \
+    --preview 'tmux capture-pane -ep -t {1} | tail -n 60' --preview-window='down,60%' \
+    <<< "$SESSIONS") || exit 0
+
+PANE="${SELECTED%%$'\t'*}"
+tmux switch-client -t "$PANE"
+tmux select-window -t "$PANE"
+tmux select-pane -t "$PANE"

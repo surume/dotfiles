@@ -49,7 +49,8 @@ cd <your-path>
 ├── starship.toml # Prompt theme
 └── tmux/         # tmux config + catppuccin
 bin/
-└── claude-status-hook  # Claude Code status for SwiftBar
+├── claude-status-hook  # Claude Code status for SwiftBar / tmux window name
+└── claude-sessions     # tmux popup to jump between Claude Code sessions
 google_ime/       # Google IME keymap
 swiftbar/
 └── plugins/      # SwiftBar menu bar plugins
