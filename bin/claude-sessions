@@ -7,12 +7,14 @@ set -euo pipefail
 #   claude-sessions   (meant to run inside tmux display-popup)
 
 STATUS_DIR="/tmp/claude-code-sessions"
+LABEL_DIR="/tmp/claude-code-session-labels"
 
 list_sessions() {
-    local f
+    local f label
     for f in "$STATUS_DIR"/*; do
         [ -f "$f" ] || continue
-        /usr/bin/jq -r '[.status // "", .tmux_pane // "", .branch // "", (.cwd // "" | split("/") | last // ""), .last_prompt // ""] | @tsv' "$f" 2>/dev/null || true
+        label=$(cat "$LABEL_DIR/${f##*/}" 2>/dev/null || true)
+        /usr/bin/jq -r --arg label "$label" '[.status // "", .tmux_pane // "", .branch // "", (.cwd // "" | split("/") | last // ""), .last_prompt // "", $label] | @tsv' "$f" 2>/dev/null || true
     done
 }
 
@@ -26,9 +28,9 @@ format_sessions() {
             icon["paused"] = "🔔"; icon["waiting"] = "✅"; icon["thinking"] = "🤔"
         }
         $2 in alive {
-            label = ($3 != "") ? $3 : $4
-            sub(/^[^\/]*\//, "", label)
-            printf "%d\t%s\t%s %-30.30s  %s\n", order[$1], $2, icon[$1], label, $5
+            branch = ($3 != "") ? $3 : $4
+            sub(/^[^\/]*\//, "", branch)
+            printf "%d\t%s\t%s %s  [%s]  %s\n", order[$1], $2, icon[$1], ($6 != "") ? $6 : "-", branch, $5
         }
     ' | sort -n -k1,1 | cut -f2-
 }
