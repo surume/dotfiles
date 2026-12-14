@@ -9,7 +9,7 @@ set -euo pipefail
 
 STATUS_DIR="/tmp/claude-code-sessions"
 LABEL_DIR="/tmp/claude-code-session-labels"
-MAX_LABEL_LENGTH=12
+MAX_LABEL_LENGTH=15
 SYSTEM_PROMPT="あなたは tmux のタブ名を付ける係です。ユーザーが Claude Code に出した指示から、作業内容を表す日本語の短いラベル（全角10文字以内）を1つだけ出力してください。前回のラベルがあり、新しい指示がその続き（承認・相槌・修正依頼など）なら前回のラベルをそのまま出力してください。ラベル以外は何も出力しないでください。"
 
 INPUT=$(cat)
@@ -25,8 +25,9 @@ mkdir -p "$LABEL_DIR"
 LABEL_FILE="$LABEL_DIR/$SESSION_ID"
 PREV_LABEL=$(cat "$LABEL_FILE" 2>/dev/null || true)
 
-LABEL=$(printf '前回のラベル: %s\n新しい指示:\n%s\n' "${PREV_LABEL:-なし}" "$PROMPT" \
-    | CLAUDE_STATUS_HOOK_SKIP=1 claude -p --model haiku --no-session-persistence --tools "" --system-prompt "$SYSTEM_PROMPT" 2>/dev/null \
+# リポジトリ外で設定を読まずに実行し、CLAUDE.md・memory・設定由来の文脈を載せない（入力 約 2,900 → 約 760 tokens）
+LABEL=$(cd "$LABEL_DIR" && printf '前回のラベル: %s\n新しい指示:\n%s\n' "${PREV_LABEL:-なし}" "$PROMPT" \
+    | CLAUDE_STATUS_HOOK_SKIP=1 claude -p --model haiku --no-session-persistence --setting-sources "" --tools "" --system-prompt "$SYSTEM_PROMPT" 2>/dev/null \
     | head -n 1 | tr -d '\r') || exit 0
 LABEL="${LABEL:0:$MAX_LABEL_LENGTH}"
 
