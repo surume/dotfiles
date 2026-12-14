@@ -187,6 +187,10 @@
     }
   },
   "alwaysThinkingEnabled": true,
+  "statusLine": {
+    "type": "command",
+    "command": "claude-statusline"
+  },
   "tui": "default",
   "theme": "dark-daltonized",
   "skipAutoPermissionPrompt": true,

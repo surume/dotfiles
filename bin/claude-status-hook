@@ -47,16 +47,19 @@ rename_tmux_window() {
     [ -z "$label" ] && label="${BRANCH#*/}"
     [ -z "$label" ] && label="$DIR_NAME"
     tmux set-window-option -t "$TMUX_PANE" automatic-rename off >/dev/null 2>&1 || true
+    # tmux.conf でタブの番号の色を変える目印
+    tmux set-window-option -t "$TMUX_PANE" @claude_window 1 >/dev/null 2>&1 || true
     tmux rename-window -t "$TMUX_PANE" "$(status_icon "$STATUS") ${label:0:30}" >/dev/null 2>&1 || true
 }
 
 restore_tmux_window() {
     [ -z "${TMUX_PANE:-}" ] && return 0
     tmux set-window-option -t "$TMUX_PANE" automatic-rename on >/dev/null 2>&1 || true
+    tmux set-window-option -u -t "$TMUX_PANE" @claude_window >/dev/null 2>&1 || true
 }
 
 if [ "$STATUS" = "cleanup" ]; then
-    rm -f "$STATUS_FILE" "$LABEL_FILE"
+    rm -f "$STATUS_FILE" "$LABEL_FILE" "$LABEL_FILE.full"
     restore_tmux_window
 elif [ "$STATUS" = "refresh" ]; then
     [ -f "$STATUS_FILE" ] || exit 0
