@@ -50,9 +50,12 @@ pane_by_pid() {
         while [ -n "$ppid" ] && [ "$ppid" -gt 1 ]; do
             pane=$(awk -v p="$ppid" '$1 == p { print $2; exit }' <<< "$pane_map")
             [ -n "$pane" ] && break
-            ppid=$(ps -o ppid= -p "$ppid" 2>/dev/null | tr -d ' ')
+            # 一覧取得後にプロセスが終了していても止まらないようにする
+            ppid=$(ps -o ppid= -p "$ppid" 2>/dev/null | tr -d ' ' || true)
         done
-        [ -n "$pane" ] && /usr/bin/jq -n --arg pid "$pid" --arg pane "$pane" '{($pid): $pane}'
+        if [ -n "$pane" ]; then
+            /usr/bin/jq -n --arg pid "$pid" --arg pane "$pane" '{($pid): $pane}'
+        fi
     done | /usr/bin/jq -s 'add // {}'
 }
 
