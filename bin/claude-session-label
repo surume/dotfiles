@@ -10,6 +10,8 @@ set -euo pipefail
 STATUS_DIR="/tmp/claude-code-sessions"
 LABEL_DIR="/tmp/claude-code-session-labels"
 MAX_LABEL_LENGTH=15
+MAX_FULL_LABEL_LENGTH=40
+MIN_PROMPT_LENGTH=15
 SYSTEM_PROMPT="あなたは tmux のタブ名を付ける係です。<instruction> の指示から作業内容を表す短いラベルを作り、ラベルの文字列だけを1行で出力してください。
 
 ルール:
@@ -32,21 +34,42 @@ case "$PROMPT" in
     /*) exit 0 ;;
 esac
 
+# 短い指示はほぼ「どう？」「マージして」のような続きで、Haiku が説明や指示文そのものを返しやすいので生成しない
+[ "${#PROMPT}" -lt "$MIN_PROMPT_LENGTH" ] && exit 0
+
 mkdir -p "$LABEL_DIR"
 LABEL_FILE="$LABEL_DIR/$SESSION_ID"
-PREV_LABEL=$(cat "$LABEL_FILE" 2>/dev/null || true)
+FULL_LABEL_FILE="$LABEL_FILE.full"
+PREV_LABEL=$(cat "$FULL_LABEL_FILE" 2>/dev/null || cat "$LABEL_FILE" 2>/dev/null || true)
+
+truncate_label() {
+    local label="$1" max="$2"
+    if [ "${#label}" -gt "$max" ]; then
+        printf '%s…' "${label:0:$((max - 1))}"
+    else
+        printf '%s' "$label"
+    fi
+}
+PREV_LABEL_TAG=""
+[ -n "$PREV_LABEL" ] && PREV_LABEL_TAG="<previous_label>$PREV_LABEL</previous_label>"
 
 # リポジトリ外で設定を読まずに実行し、CLAUDE.md・memory・設定由来の文脈を載せない（入力 約 2,900 → 約 760 tokens）
-LABEL=$(cd "$LABEL_DIR" && printf '<previous_label>%s</previous_label>\n<instruction>\n%s\n</instruction>\n' "$PREV_LABEL" "$PROMPT" \
+LABEL=$(cd "$LABEL_DIR" && printf '%s\n<instruction>\n%s\n</instruction>\n' "$PREV_LABEL_TAG" "$PROMPT" \
     | CLAUDE_STATUS_HOOK_SKIP=1 claude -p --model haiku --no-session-persistence --setting-sources "" --tools "" --system-prompt "$SYSTEM_PROMPT" 2>/dev/null \
     | head -n 1 | tr -d '\r') || exit 0
 LABEL="${LABEL#ラベル:}"
 LABEL="${LABEL# }"
-[ "${#LABEL}" -gt "$MAX_LABEL_LENGTH" ] && LABEL="${LABEL:0:$((MAX_LABEL_LENGTH - 1))}…"
 
 [ -z "$LABEL" ] && exit 0
+[ "$LABEL" = "$PROMPT" ] && exit 0
+# ラベルではなく説明や前置きが返ってきた場合は採用しない
+case "$LABEL" in
+    *指示*|*ラベル*|*[Ll]abel*|*「*|*'<'*) exit 0 ;;
+esac
 # 生成中にセッションが終了していたら書かない
 [ -f "$STATUS_DIR/$SESSION_ID" ] || exit 0
 
-printf '%s' "$LABEL" > "$LABEL_FILE"
+# 全文はステータスライン用、切り詰めた方は tmux のタブ用
+printf '%s' "$(truncate_label "$LABEL" "$MAX_FULL_LABEL_LENGTH")" > "$FULL_LABEL_FILE"
+printf '%s' "$(truncate_label "$LABEL" "$MAX_LABEL_LENGTH")" > "$LABEL_FILE"
 /usr/bin/jq -n --arg session_id "$SESSION_ID" '{session_id: $session_id}' | claude-status-hook refresh

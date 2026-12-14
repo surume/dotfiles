@@ -1,0 +1,54 @@
+#!/bin/bash
+set -euo pipefail
+#
+# claude-statusline - Claude Code status line
+#
+# 表示例（2 行。ラベルが幅で切れないよう 2 行目の先頭に置く）:
+#   Opus 5.5 (medium) │ ctx 20% │ 5h 18%
+#   一括削除画面のアクセス制御ガード追加 │ uguis-group-manager (feat/x)
+#
+# Usage:
+#   settings.json の statusLine.command に指定する（stdin に Claude Code のセッション情報 JSON が渡る）
+
+LABEL_DIR="/tmp/claude-code-session-labels"
+
+DIM=$'\033[2m'
+YELLOW=$'\033[33m'
+RED=$'\033[31m'
+RESET=$'\033[0m'
+
+INPUT=$(cat)
+eval "$(/usr/bin/jq -r '@sh "
+SESSION_ID=\(.session_id // "")
+MODEL=\(.model.display_name // "")
+EFFORT=\(.effort.level // "")
+CWD=\(.workspace.current_dir // .cwd // "")
+CTX=\(.context_window.used_percentage // "")
+FIVE_HOUR=\(.rate_limits.five_hour.used_percentage // "")
+"' <<< "$INPUT")"
+
+# 使用率が高いほど目立たせる
+percent_color() {
+    local value="${1:-0}"
+    if [ "$value" -ge 80 ]; then
+        printf '%s' "$RED"
+    elif [ "$value" -ge 60 ]; then
+        printf '%s' "$YELLOW"
+    fi
+}
+
+SEP="${DIM} │ ${RESET}"
+METRICS="$MODEL"
+[ -n "$EFFORT" ] && METRICS+="${DIM} (${EFFORT})${RESET}"
+[ -n "$CTX" ] && METRICS+="${SEP}$(percent_color "$CTX")ctx ${CTX}%${RESET}"
+[ -n "$FIVE_HOUR" ] && METRICS+="${SEP}$(percent_color "$FIVE_HOUR")5h ${FIVE_HOUR}%${RESET}"
+
+BRANCH=$(git -C "$CWD" branch --show-current 2>/dev/null || true)
+LOCATION="${CWD##*/}"
+[ -n "$BRANCH" ] && LOCATION+=" ${DIM}(${BRANCH})${RESET}"
+
+LABEL=$(cat "$LABEL_DIR/$SESSION_ID.full" 2>/dev/null || cat "$LABEL_DIR/$SESSION_ID" 2>/dev/null || true)
+CONTEXT="$LOCATION"
+[ -n "$LABEL" ] && CONTEXT="${LABEL}${SEP}${LOCATION}"
+
+printf '%s\n%s\n' "$METRICS" "$CONTEXT"

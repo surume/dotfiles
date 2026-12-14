@@ -51,7 +51,9 @@ cd <your-path>
 bin/
 ├── claude-status-hook  # Claude Code status for SwiftBar / tmux window name
 ├── claude-session-label  # Generate a short task label for the tmux window name (Haiku)
-└── claude-sessions     # tmux popup to jump between Claude Code sessions
+├── claude-sessions     # tmux popup to jump between Claude Code sessions
+├── claude-statusline   # Claude Code status line (model, context, rate limit, task label)
+└── tmux-project        # tmux popup to open a ghq repository as its own session
 google_ime/       # Google IME keymap
 swiftbar/
 └── plugins/      # SwiftBar menu bar plugins
