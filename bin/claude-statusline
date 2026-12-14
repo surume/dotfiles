@@ -29,7 +29,9 @@ FIVE_HOUR=\(.rate_limits.five_hour.used_percentage // "")
 
 # 使用率が高いほど目立たせる
 percent_color() {
-    local value="${1:-0}"
+    # 小数（62.5 など）が来ても整数比較できるよう切り捨てる
+    local value="${1%%.*}"
+    value="${value:-0}"
     if [ "$value" -ge 80 ]; then
         printf '%s' "$RED"
     elif [ "$value" -ge 60 ]; then
