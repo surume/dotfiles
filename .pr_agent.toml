@@ -1,6 +1,6 @@
 [config] # in configuration.toml
-model = "gemini/gemini-2.5-pro-preview-03-25"
-fallback_models = ["gemini/gemini-2.0-flash"]
+model = "gemini/gemini-4-hydrogen"
+fallback_models = ["gemini/gemini-3.8-flash"]
 
 [pr_description] # /describe #
 # use_description_markers=true
