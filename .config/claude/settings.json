@@ -25,11 +25,13 @@
       "Bash(gh api:*)",
       "Bash(gh run:*)",
       "Bash(gh repo view:*)",
-      "Bash(docker:*)",
+      "Bash(docker ps:*)",
+      "Bash(docker images:*)",
+      "Bash(docker logs:*)",
+      "Bash(docker inspect:*)",
       "Bash(docker compose:*)",
       "Bash(brew:*)",
       "Bash(npm:*)",
-      "Bash(npx:*)",
       "Bash(pnpm:*)",
       "Bash(mise:*)",
       "Bash(make:*)",
@@ -52,11 +54,9 @@
       "Bash(sort:*)",
       "Bash(uniq:*)",
       "Bash(diff:*)",
-      "Bash(curl:*)",
       "Bash(jq:*)",
       "Bash(yq:*)",
-      "Bash(shellcheck:*)",
-      "Bash(fish:*)"
+      "Bash(shellcheck:*)"
     ],
     "deny": [
       "Bash(rm -rf /)",
@@ -230,7 +230,7 @@
       "command": "npx",
       "args": [
         "-y",
-        "@upstash/context7-mcp@latest"
+        "@upstash/context7-mcp@4.9.9"
       ]
     }
   }
